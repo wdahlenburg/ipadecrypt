@@ -175,30 +175,19 @@ func sendMachineProvisioning(ctx context.Context, client *http.Client, endpoint 
 	}
 
 	localUserID, deviceID := anisetteIdentityHeaders(identifier)
-	send := func() (*http.Response, error) {
-		request, requestErr := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-		if requestErr != nil {
-			return nil, fmt.Errorf("create anisette provisioning request: %w", requestErr)
-		}
-		request.Header.Set("Accept", "*/*")
-		request.Header.Set("Connection", "close")
-		request.Header.Set("Content-Type", "text/x-xml-plist")
-		request.Header.Set("User-Agent", anisetteUserAgent)
-		request.Header.Set("X-Apple-I-MD-LU", localUserID)
-		request.Header.Set("X-MMe-Client-Info", anisetteClientInfo)
-		request.Header.Set("X-Mme-Device-Id", deviceID)
-
-		return client.Do(request)
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("create anisette provisioning request: %w", err)
 	}
+	request.Header.Set("Accept", "*/*")
+	request.Header.Set("Connection", "close")
+	request.Header.Set("Content-Type", "text/x-xml-plist")
+	request.Header.Set("User-Agent", anisetteUserAgent)
+	request.Header.Set("X-Apple-I-MD-LU", localUserID)
+	request.Header.Set("X-MMe-Client-Info", anisetteClientInfo)
+	request.Header.Set("X-Mme-Device-Id", deviceID)
 
-	response, err := send()
-	if isUnknownAuthority(err) {
-		if rootErr := installAppleRoot(ctx, client); rootErr != nil {
-			return nil, fmt.Errorf("install Apple provisioning root: %w", rootErr)
-		}
-
-		response, err = send()
-	}
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("send anisette provisioning request: %w", err)
 	}
